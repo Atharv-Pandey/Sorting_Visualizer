@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, RotateCcw, Settings, BookOpen, Zap, Info } from 'lucide-react';
 
 const SortingVisualizer = () => {
-  // --- State Management ---
   const [array, setArray] = useState([]);
   const [sorting, setSorting] = useState(false);
   const [currentAlgo, setCurrentAlgo] = useState('bubble');
@@ -15,13 +14,10 @@ const SortingVisualizer = () => {
   const [inputType, setInputType] = useState('random');
   const [paused, setPaused] = useState(false);
   
-  // --- Refs for Control Flow ---
   const pauseRef = useRef(false);
   const stopRef = useRef(false);
 
-  // --- Algorithm Data with Pseudocode ---
   const algorithms = {
-    // Comparison-Based Sorts
     bubble: { 
       name: 'Bubble Sort', 
       category: 'Comparison-Based',
@@ -163,7 +159,6 @@ for size = RUN to n
     introSort(A[0..p], depth-1)
     introSort(A[p..end], depth-1)`
     },
-    // Non-Comparison Based Sorts
     counting: { 
       name: 'Counting Sort', 
       category: 'Non-Comparison Based',
@@ -271,13 +266,10 @@ for exp = 1 to maxVal step *base
     }
   };
 
-  // --- Helpers ---
   const generateArray = (type) => {
     let newArray = [];
     const max = 500;
     
-    // UPDATED: Allow smaller numbers (starting from 1 instead of 10)
-    // This allows the partition (floor(x/10) == 0) to actually catch single digit numbers.
     switch(type) {
       case 'random':
         newArray = Array.from({ length: arraySize }, () => Math.floor(Math.random() * max) + 1);
@@ -294,19 +286,16 @@ for exp = 1 to maxVal step *base
         newArray = Array.from({ length: arraySize }, (_, i) => max - (i * (max / arraySize)));
         break;
       case 'few-unique':
-        // Include some small values for partitioning demo
         const uniqueVals = [5, 50, 100, 150, 200, 500];
         newArray = Array.from({ length: arraySize }, () => uniqueVals[Math.floor(Math.random() * uniqueVals.length)]);
         break;
       case 'skewed':
-        // Zipfian-like distribution for SLPR showcase
         const smallVals = Math.floor(arraySize * 0.7);
         const largeVals = arraySize - smallVals;
         newArray = [
-          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * 50) + 1), // More small values
+          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * 50) + 1),
           ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * 450) + 50)
         ];
-        // Shuffle
         for(let i = newArray.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
@@ -334,8 +323,6 @@ for exp = 1 to maxVal step *base
     };
     check();
   });
-
-  // --- Sorting Implementations ---
 
   const bubbleSort = async (arr) => {
     for (let i = 0; i < arr.length - 1; i++) {
@@ -764,32 +751,25 @@ for exp = 1 to maxVal step *base
     setSorted(Array.from({ length: arr.length }, (_, i) => i));
   };
 
-  // --- SLPR Sorting Implementation ---
-
-  // Algorithm 2: Counting-Sort-by-Digit(A, start, end, div, base)
   const countingSortByDigitSLPR = async (arr, start, end, div, base) => {
     const n = end - start;
     if (n <= 1) return;
 
-    // Initialize count and output arrays
     const count = new Array(base).fill(0);
     const output = new Array(n).fill(0);
 
-    // Count frequencies
     for (let i = start; i < end; i++) {
       if (stopRef.current) return;
       const digit = Math.floor(arr[i] / div) % base;
       count[digit]++;
-      setComparing([i]); // Visualization
+      setComparing([i]); 
       await sleep(101 - speed);
     }
 
-    // Accumulate counts
     for (let i = 1; i < base; i++) {
       count[i] += count[i - 1];
     }
 
-    // Build output array
     for (let i = end - 1; i >= start; i--) {
       if (stopRef.current) return;
       const digit = Math.floor(arr[i] / div) % base;
@@ -797,7 +777,6 @@ for exp = 1 to maxVal step *base
       count[digit]--;
     }
 
-    // Copy back to original array
     for (let i = 0; i < n; i++) {
       if (stopRef.current) return;
       arr[start + i] = output[i];
@@ -806,14 +785,7 @@ for exp = 1 to maxVal step *base
     }
   };
 
-  // Helper: Stable Partition for Algorithm 1
   const stablePartition = async (arr, start, end, div) => {
-    // Condition: floor(x / div) == 0
-    // We want to move elements satisfying this condition to the front of [start, end)
-    
-    // Visualization note: In-place stable partition is complex to visualize smoothly.
-    // For visualization purposes, we use an O(N) auxiliary approach which is stable.
-    
     const trueList = [];
     const falseList = [];
     
@@ -832,13 +804,11 @@ for exp = 1 to maxVal step *base
     
     const partitionPoint = start + trueList.length;
     
-    // Write back combined results
     const combined = [...trueList, ...falseList];
     for (let i = 0; i < combined.length; i++) {
       if (stopRef.current) return start;
       arr[start + i] = combined[i];
       setArray([...arr]);
-      // Highlight swap/write:
       setSwapping([start + i]);
       await sleep(101 - speed);
       setSwapping([]);
@@ -847,7 +817,6 @@ for exp = 1 to maxVal step *base
     return partitionPoint;
   };
 
-  // Algorithm 1: SLPR-Sort(A)
   const slprSort = async (arr) => {
     const n = arr.length;
     if (n <= 1) return;
@@ -855,56 +824,43 @@ for exp = 1 to maxVal step *base
     const maxVal = Math.max(...arr);
     if (maxVal < 0) return;
 
-    // UPDATED: Use Base 10 to match standard LSD Radix Sort logic.
-    // This reduces the number of rounds to align with LSD (~3 rounds for 500 items).
     const base = 10; 
     
-    // R <- floor(log_base(maxVal)) + 1
     const R = Math.floor(Math.log(maxVal) / Math.log(base)) + 1;
 
-    // If R <= 1, simple counting sort suffices
     if (R <= 1) {
       await countingSortByDigitSLPR(arr, 0, n, 1, base);
       setSorted(Array.from({ length: n }, (_, i) => i));
       return;
     }
 
-    // Initial pass (LSD)
     await countingSortByDigitSLPR(arr, 0, n, 1, base);
     
     let firstActive = 0;
     
-    // Loop passes
     for (let r = 2; r < R; r++) {
       if (stopRef.current) return;
       
       const div = Math.pow(base, r - 1);
       
-      // Partition: moves elements with 0 at current digit (and higher) to front
       const partitionPoint = await stablePartition(arr, firstActive, n, div);
       
-      // Mark partitioned elements as sorted (visually turn GREEN)
-      // Elements to the left of partitionPoint are now done.
       const newSorted = [];
       for(let k=0; k < partitionPoint; k++) newSorted.push(k);
       setSorted(newSorted);
 
-      // Sort only the active range
       await countingSortByDigitSLPR(arr, partitionPoint, n, div, base);
       
       firstActive = partitionPoint;
       if (firstActive === n) break;
     }
 
-    // Final pass
     const div = Math.pow(base, R - 1);
     await countingSortByDigitSLPR(arr, firstActive, n, div, base);
     
     setSorted(Array.from({ length: n }, (_, i) => i));
     setComparing([]);
   };
-
-  // --- Controls & Handlers ---
 
   const startSorting = async () => {
     setSorting(true);
@@ -958,7 +914,7 @@ for exp = 1 to maxVal step *base
   };
 
   const getBarColor = (idx) => {
-    if (sorted.includes(idx)) return 'bg-green-500'; // Success!
+    if (sorted.includes(idx)) return 'bg-green-500';
     if (swapping.includes(idx)) return 'bg-red-500';
     if (comparing.includes(idx)) return 'bg-yellow-400';
     return 'bg-blue-600';
@@ -969,7 +925,6 @@ for exp = 1 to maxVal step *base
   return (
     <div className="min-h-screen bg-[#0d1117] text-gray-100 p-6 font-sans">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
         <div className="text-left mb-8">
           <h1 className="text-4xl font-bold mb-1 text-white">
             Sorting Algorithm Visualizer
@@ -977,7 +932,6 @@ for exp = 1 to maxVal step *base
           <p className="text-gray-400 text-sm">Featuring SLPR Research</p>
         </div>
 
-        {/* Tab Navigation */}
         <div className="flex gap-2 mb-6">
           <button
             onClick={() => setActiveTab('visualizer')}
@@ -1011,10 +965,8 @@ for exp = 1 to maxVal step *base
           </button>
         </div>
 
-        {/* Main Content */}
         {activeTab === 'visualizer' && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            {/* Controls Sidebar */}
             <div className="lg:col-span-1 bg-[#161b22] p-5 rounded-lg border border-[#30363d]">
               <h3 className="text-lg font-bold mb-6 text-white">Controls</h3>
               
@@ -1122,11 +1074,8 @@ for exp = 1 to maxVal step *base
               </div>
             </div>
 
-            {/* Visualization Area */}
             <div className="lg:col-span-3 space-y-4">
-              {/* Info Banner with Pseudocode */}
               <div className="bg-[#161b22] p-4 rounded-lg border border-[#30363d] grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Left: Description & Stats */}
                 <div>
                     <div className="flex justify-between items-start mb-2">
                         <h3 className="font-bold text-white text-lg">{algorithms[currentAlgo].name}</h3>
@@ -1146,7 +1095,6 @@ for exp = 1 to maxVal step *base
                     </div>
                 </div>
 
-                {/* Right: Pseudocode Block */}
                 <div className="hidden md:block bg-[#0d1117] p-3 rounded border border-[#30363d] font-mono text-xs text-gray-400 overflow-hidden">
                     <div className="flex justify-between items-center mb-1 border-b border-[#30363d] pb-1">
                         <span className="text-gray-500 uppercase tracking-wider text-[10px]">Logic</span>
@@ -1157,7 +1105,6 @@ for exp = 1 to maxVal step *base
                 </div>
               </div>
 
-              {/* Canvas */}
               <div className="bg-[#161b22] p-6 rounded-lg border border-[#30363d] min-h-[500px] flex flex-col justify-end">
                 <div className="flex items-end justify-center gap-px h-[400px]" style={{ alignItems: 'flex-end' }}>
                   {array.map((value, idx) => {
@@ -1180,7 +1127,6 @@ for exp = 1 to maxVal step *base
           </div>
         )}
 
-        {/* SLPR Research Tab Content */}
         {activeTab === 'slpr' && (
           <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d]">
             <div className="max-w-4xl mx-auto">
@@ -1207,7 +1153,6 @@ for exp = 1 to maxVal step *base
           </div>
         )}
 
-        {/* Algorithms Tab Content */}
         {activeTab === 'algorithms' && (
           <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d]">
             <h2 className="text-2xl font-bold mb-6 text-white">Algorithm Library</h2>
