@@ -12,8 +12,6 @@ const SortingVisualizer = () => {
   const [sorted, setSorted] = useState([]);
   const [swapping, setSwapping] = useState([]);
   const [activeTab, setActiveTab] = useState('visualizer');
-  const [comparisons, setComparisons] = useState(0);
-  const [arrayAccesses, setArrayAccesses] = useState(0);
   const [inputType, setInputType] = useState('random');
   const [paused, setPaused] = useState(false);
   
@@ -21,7 +19,7 @@ const SortingVisualizer = () => {
   const pauseRef = useRef(false);
   const stopRef = useRef(false);
 
-  // --- Algorithm Data (Rich metadata from Version 1 for UI) ---
+  // --- Algorithm Data with Pseudocode ---
   const algorithms = {
     // Comparison-Based Sorts
     bubble: { 
@@ -32,8 +30,14 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Exchange',
       description: 'Repeatedly steps through the list, compares adjacent elements and swaps them if in wrong order.',
-      applications: 'Educational purposes, small datasets',
-      bestFor: 'Nearly sorted data'
+      bestFor: 'Nearly sorted data',
+      pseudo: `do
+  swapped = false
+  for i = 1 to n-1
+    if A[i-1] > A[i]
+      swap(A[i-1], A[i])
+      swapped = true
+while swapped`
     },
     selection: { 
       name: 'Selection Sort', 
@@ -43,8 +47,14 @@ const SortingVisualizer = () => {
       stable: false,
       method: 'Selection',
       description: 'Divides array into sorted and unsorted regions, repeatedly selects minimum element.',
-      applications: 'When memory writes are costly',
-      bestFor: 'Small arrays, minimal swaps needed'
+      bestFor: 'Small arrays, minimal swaps needed',
+      pseudo: `for i = 0 to n-1
+  min = i
+  for j = i+1 to n
+    if A[j] < A[min]
+      min = j
+  if min != i
+    swap(A[i], A[min])`
     },
     insertion: { 
       name: 'Insertion Sort', 
@@ -54,8 +64,14 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Insertion',
       description: 'Builds final sorted array one item at a time, efficient for small data sets.',
-      applications: 'Small datasets, online sorting, nearly sorted data',
-      bestFor: 'Small or nearly sorted arrays'
+      bestFor: 'Small or nearly sorted arrays',
+      pseudo: `for i = 1 to n
+  key = A[i]
+  j = i - 1
+  while j >= 0 and A[j] > key
+    A[j+1] = A[j]
+    j--
+  A[j+1] = key`
     },
     merge: { 
       name: 'Merge Sort', 
@@ -65,8 +81,13 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Divide & Conquer',
       description: 'Divides array into halves, recursively sorts them, then merges sorted halves.',
-      applications: 'External sorting, linked lists, guaranteed O(n log n)',
-      bestFor: 'Large datasets, linked lists, stable sorting required'
+      bestFor: 'Large datasets, linked lists, stable sorting required',
+      pseudo: `func mergeSort(arr)
+  if len(arr) <= 1 return arr
+  mid = len(arr) / 2
+  left = mergeSort(arr[0..mid])
+  right = mergeSort(arr[mid..end])
+  return merge(left, right)`
     },
     quick: { 
       name: 'Quick Sort', 
@@ -76,8 +97,22 @@ const SortingVisualizer = () => {
       stable: false,
       method: 'Divide & Conquer',
       description: 'Selects pivot element, partitions array around pivot, recursively sorts partitions.',
-      applications: 'General purpose sorting, most languages\' default sort',
-      bestFor: 'Average case performance, in-place sorting'
+      bestFor: 'Average case performance, in-place sorting',
+      pseudo: `func quickSort(low, high)
+  if low < high
+    p = partition(low, high)
+    quickSort(low, p - 1)
+    quickSort(p + 1, high)
+
+func partition(low, high)
+  pivot = A[high]
+  i = low - 1
+  for j = low to high - 1
+    if A[j] < pivot
+      i++
+      swap(A[i], A[j])
+  swap(A[i + 1], A[high])
+  return i + 1`
     },
     heap: { 
       name: 'Heap Sort', 
@@ -87,8 +122,12 @@ const SortingVisualizer = () => {
       stable: false,
       method: 'Selection (Heap)',
       description: 'Builds a max heap, repeatedly extracts maximum element.',
-      applications: 'Systems with limited memory, guaranteed O(n log n)',
-      bestFor: 'Memory-constrained systems'
+      bestFor: 'Memory-constrained systems',
+      pseudo: `buildMaxHeap(A)
+for i = n down to 2
+  swap(A[1], A[i])
+  heapSize--
+  maxHeapify(A, 1)`
     },
     tim: { 
       name: 'Tim Sort', 
@@ -98,19 +137,31 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Hybrid (Merge + Insertion)',
       description: 'Hybrid sorting algorithm derived from merge sort and insertion sort, used in Python and Java.',
-      applications: 'Python sorted(), Java Arrays.sort() for objects',
-      bestFor: 'Real-world data with partial ordering'
+      bestFor: 'Real-world data with partial ordering',
+      pseudo: `for i = 0 to n step RUN
+  insertionSort(A, i, min(i+RUN, n))
+for size = RUN to n
+  for left = 0 to n step 2*size
+    merge(left, mid, right)`
     },
     intro: { 
-      name: 'Intro Sort', 
+      name: 'Introsort', 
       category: 'Comparison-Based',
       timeComplexity: { best: 'O(n log n)', avg: 'O(n log n)', worst: 'O(n log n)' },
       spaceComplexity: 'O(log n)',
       stable: false,
       method: 'Hybrid (Quick + Heap + Insertion)',
-      description: 'Begins with quicksort, switches to heapsort when recursion depth exceeds threshold, uses insertion sort for small partitions.',
-      applications: 'C++ std::sort, .NET Array.Sort()',
-      bestFor: 'General purpose, avoiding quicksort worst case'
+      description: 'Begins with quicksort, switches to heapsort when recursion depth exceeds threshold.',
+      bestFor: 'General purpose, avoiding quicksort worst case',
+      pseudo: `func introSort(A, depth)
+  if len(A) < 16
+    insertionSort(A)
+  else if depth == 0
+    heapSort(A)
+  else
+    p = partition(A)
+    introSort(A[0..p], depth-1)
+    introSort(A[p..end], depth-1)`
     },
     // Non-Comparison Based Sorts
     counting: { 
@@ -121,8 +172,17 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Counting',
       description: 'Counts occurrences of each value, calculates positions. Where k is range of input.',
-      applications: 'Small range integers, as subroutine for radix sort',
-      bestFor: 'Small integer ranges (k ≈ n)'
+      bestFor: 'Small integer ranges (k ≈ n)',
+      pseudo: `count = array of k zeros
+for x in input: count[x]++
+total = 0
+for i = 0 to k:
+  oldCount = count[i]
+  count[i] = total
+  total += oldCount
+for x in input:
+  output[count[x]] = x
+  count[x]++`
     },
     bucket: { 
       name: 'Bucket Sort', 
@@ -132,8 +192,14 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Distribution',
       description: 'Distributes elements into buckets, sorts each bucket, concatenates results.',
-      applications: 'Uniformly distributed data, floating point numbers',
-      bestFor: 'Uniformly distributed data'
+      bestFor: 'Uniformly distributed data',
+      pseudo: `buckets = n empty lists
+for x in input:
+  idx = floor(x * n / maxVal)
+  buckets[idx].append(x)
+for b in buckets:
+  sort(b)
+return concatenate(buckets)`
     },
     lsdRadix: { 
       name: 'LSD Radix Sort', 
@@ -143,8 +209,12 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Distribution',
       description: 'Sorts from least significant digit to most significant digit using stable sort.',
-      applications: 'Fixed-length integers, strings',
-      bestFor: 'd is small relative to n'
+      bestFor: 'd is small relative to n',
+      pseudo: `maxVal = max(A)
+exp = 1
+while maxVal / exp > 0
+  countingSortByDigit(A, exp)
+  exp *= 10`
     },
     msdRadix: { 
       name: 'MSD Radix Sort', 
@@ -154,8 +224,13 @@ const SortingVisualizer = () => {
       stable: true,
       method: 'Distribution',
       description: 'Sorts from most significant digit to least significant digit, can terminate early.',
-      applications: 'Variable-length strings, early termination possible',
-      bestFor: 'Variable length keys, string sorting'
+      bestFor: 'Variable length keys, string sorting',
+      pseudo: `func msdSort(A, digit)
+  if len(A) <= 1 or digit < 0 return
+  buckets = partitionByDigit(A, digit)
+  for b in buckets
+    msdSort(b, digit-1)
+  concatenate(buckets)`
     },
     baseNRadix: { 
       name: 'Base-n Radix Sort (BNRS)', 
@@ -164,9 +239,14 @@ const SortingVisualizer = () => {
       spaceComplexity: 'O(n + k)',
       stable: true,
       method: 'Distribution',
-      description: 'Radix sort with configurable base n, reducing number of passes. Optimal when k < n·log₂(n).',
-      applications: 'Large integers, optimized radix parameter',
-      bestFor: 'Large k values, tunable performance'
+      description: 'Radix sort with configurable base n, reducing number of passes.',
+      bestFor: 'Large k values, tunable performance',
+      pseudo: `base = 16
+for exp = 1 to maxVal step *base
+  count = zeroArray(base)
+  for x in A: count[digit(x, exp)]++
+  accumulate(count)
+  buildOutput(A, count, exp)`
     },
     slpr: { 
       name: 'SLPR (Novel Research)', 
@@ -175,9 +255,19 @@ const SortingVisualizer = () => {
       spaceComplexity: 'O(n)',
       stable: true,
       method: 'Adaptive Partitioning',
-      description: 'Stable Logical Partition Radix Sort - optimizes BNRS by partitioning sorted elements, only reprocessing active region. Excels on skewed distributions.',
-      applications: 'Skewed datasets, Zipfian distributions, real-world integer data',
-      bestFor: 'Skewed data where p>0.5 elements sorted early'
+      description: 'Stable Logical Partition Radix Sort - optimizes BNRS by partitioning sorted elements, only reprocessing active region.',
+      bestFor: 'Skewed data where p>0.5 elements sorted early',
+      pseudo: `Algorithm SLPR-Sort(A):
+  R <- floor(log_n(max(A))) + 1
+  Counting-Sort-by-Digit(A, 0, n, 1, n)
+  first_active <- 0
+  for r <- 2 to R-1:
+    div <- n^(r-1)
+    partition_point <- Stable-Partition(A, first_active, n, floor(x/div) == 0)
+    Counting-Sort-by-Digit(A, partition_point, n, div, n)
+    first_active <- partition_point
+  div <- n^(R-1)
+  Counting-Sort-by-Digit(A, first_active, n, div, n)`
     }
   };
 
@@ -186,38 +276,50 @@ const SortingVisualizer = () => {
     let newArray = [];
     const max = 500;
     
-    if (type === 'random') {
-      newArray = Array.from({ length: arraySize }, () => Math.floor(Math.random() * max) + 10);
-    } else if (type === 'nearly-sorted') {
-      newArray = Array.from({ length: arraySize }, (_, i) => i * (max / arraySize) + 10);
-      for(let i = 0; i < arraySize * 0.1; i++) {
-        const idx1 = Math.floor(Math.random() * arraySize);
-        const idx2 = Math.floor(Math.random() * arraySize);
-        [newArray[idx1], newArray[idx2]] = [newArray[idx2], newArray[idx1]];
-      }
-    } else if (type === 'reversed') {
-      newArray = Array.from({ length: arraySize }, (_, i) => max - (i * (max / arraySize)));
-    } else if (type === 'few-unique') {
-      const vals = [50, 100, 150, 200, 250];
-      newArray = Array.from({ length: arraySize }, () => vals[Math.floor(Math.random() * vals.length)]);
-    } else if (type === 'skewed') {
-      const smallVals = Math.floor(arraySize * 0.7);
-      newArray = [
-        ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * 100) + 10),
-        ...Array.from({ length: arraySize - smallVals }, () => Math.floor(Math.random() * 400) + 100)
-      ];
-      for(let i = newArray.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
-      }
+    // UPDATED: Allow smaller numbers (starting from 1 instead of 10)
+    // This allows the partition (floor(x/10) == 0) to actually catch single digit numbers.
+    switch(type) {
+      case 'random':
+        newArray = Array.from({ length: arraySize }, () => Math.floor(Math.random() * max) + 1);
+        break;
+      case 'nearly-sorted':
+        newArray = Array.from({ length: arraySize }, (_, i) => i * (max / arraySize) + 1);
+        for(let i = 0; i < arraySize * 0.1; i++) {
+          const idx1 = Math.floor(Math.random() * arraySize);
+          const idx2 = Math.floor(Math.random() * arraySize);
+          [newArray[idx1], newArray[idx2]] = [newArray[idx2], newArray[idx1]];
+        }
+        break;
+      case 'reversed':
+        newArray = Array.from({ length: arraySize }, (_, i) => max - (i * (max / arraySize)));
+        break;
+      case 'few-unique':
+        // Include some small values for partitioning demo
+        const uniqueVals = [5, 50, 100, 150, 200, 500];
+        newArray = Array.from({ length: arraySize }, () => uniqueVals[Math.floor(Math.random() * uniqueVals.length)]);
+        break;
+      case 'skewed':
+        // Zipfian-like distribution for SLPR showcase
+        const smallVals = Math.floor(arraySize * 0.7);
+        const largeVals = arraySize - smallVals;
+        newArray = [
+          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * 50) + 1), // More small values
+          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * 450) + 50)
+        ];
+        // Shuffle
+        for(let i = newArray.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+        }
+        break;
+      default:
+        newArray = Array.from({ length: arraySize }, () => Math.floor(Math.random() * max) + 1);
     }
     
     setArray(newArray);
     setComparing([]);
     setSorted([]);
     setSwapping([]);
-    setComparisons(0);
-    setArrayAccesses(0);
   };
 
   useEffect(() => {
@@ -233,15 +335,13 @@ const SortingVisualizer = () => {
     check();
   });
 
-  // --- Sorting Implementations (Clean Logic from Version 2) ---
+  // --- Sorting Implementations ---
 
   const bubbleSort = async (arr) => {
     for (let i = 0; i < arr.length - 1; i++) {
       for (let j = 0; j < arr.length - i - 1; j++) {
         if (stopRef.current) return;
         setComparing([j, j + 1]);
-        setComparisons(p => p + 1);
-        setArrayAccesses(p => p + 2);
         await sleep(101 - speed);
         if (arr[j] > arr[j + 1]) {
           setSwapping([j, j + 1]);
@@ -264,8 +364,6 @@ const SortingVisualizer = () => {
       for (let j = i + 1; j < arr.length; j++) {
         if (stopRef.current) return;
         setComparing([minIdx, j]);
-        setComparisons(p => p + 1);
-        setArrayAccesses(p => p + 2);
         await sleep(101 - speed);
         if (arr[j] < arr[minIdx]) minIdx = j;
       }
@@ -293,8 +391,6 @@ const SortingVisualizer = () => {
       while (j >= 0) {
         if (stopRef.current) return;
         setComparing([j, j + 1]);
-        setComparisons(p => p + 1);
-        setArrayAccesses(p => p + 2);
         await sleep(101 - speed);
         if (arr[j] > key) {
           arr[j + 1] = arr[j];
@@ -317,8 +413,6 @@ const SortingVisualizer = () => {
     while (i < L.length && j < R.length) {
       if (stopRef.current) return;
       setComparing([l + i, m + 1 + j]);
-      setComparisons(p => p + 1);
-      setArrayAccesses(p => p + 2);
       await sleep(101 - speed);
       if (L[i] <= R[j]) {
         arr[k] = L[i];
@@ -354,8 +448,6 @@ const SortingVisualizer = () => {
     for (let j = low; j < high; j++) {
       if (stopRef.current) return i + 1;
       setComparing([j, high]);
-      setComparisons(p => p + 1);
-      setArrayAccesses(p => p + 2);
       await sleep(101 - speed);
       if (arr[j] < pivot) {
         i++;
@@ -393,15 +485,11 @@ const SortingVisualizer = () => {
     const l = 2 * i + 1, r = 2 * i + 2;
     if (l < n) {
       setComparing([l, largest]);
-      setComparisons(p => p + 1);
-      setArrayAccesses(p => p + 2);
       await sleep(101 - speed);
       if (arr[l] > arr[largest]) largest = l;
     }
     if (r < n) {
       setComparing([r, largest]);
-      setComparisons(p => p + 1);
-      setArrayAccesses(p => p + 2);
       await sleep(101 - speed);
       if (arr[r] > arr[largest]) largest = r;
     }
@@ -438,7 +526,6 @@ const SortingVisualizer = () => {
   const timSort = async (arr) => {
     const RUN = 32;
     const n = arr.length;
-    
     for (let start = 0; start < n; start += RUN) {
       if (stopRef.current) return;
       const end = Math.min(start + RUN - 1, n - 1);
@@ -449,7 +536,6 @@ const SortingVisualizer = () => {
         while (j >= start && arr[j] > key) {
           if (stopRef.current) return;
           setComparing([j, j + 1]);
-          setComparisons(p => p + 1);
           await sleep(101 - speed);
           arr[j + 1] = arr[j];
           setArray([...arr]);
@@ -459,7 +545,6 @@ const SortingVisualizer = () => {
         setArray([...arr]);
       }
     }
-    
     for (let size = RUN; size < n; size = 2 * size) {
       for (let start = 0; start < n; start += 2 * size) {
         if (stopRef.current) return;
@@ -482,7 +567,6 @@ const SortingVisualizer = () => {
         while (j >= low && arr[j] > key) {
           if (stopRef.current) return;
           setComparing([j, j + 1]);
-          setComparisons(p => p + 1);
           await sleep(101 - speed);
           arr[j + 1] = arr[j];
           setArray([...arr]);
@@ -493,7 +577,6 @@ const SortingVisualizer = () => {
       }
       return;
     }
-    
     if (maxDepth === 0) {
       for (let i = Math.floor((high - low) / 2); i >= 0; i--) {
         await heapify(arr, high - low + 1, i);
@@ -509,7 +592,6 @@ const SortingVisualizer = () => {
       }
       return;
     }
-    
     const pi = await partition(arr, low, high);
     await introSortHelper(arr, low, pi - 1, maxDepth - 1);
     await introSortHelper(arr, pi + 1, high, maxDepth - 1);
@@ -527,23 +609,18 @@ const SortingVisualizer = () => {
     const range = max - min + 1;
     const count = new Array(range).fill(0);
     const output = new Array(arr.length).fill(0);
-    
     for (let i = 0; i < arr.length; i++) {
       if (stopRef.current) return;
       setComparing([i]);
-      setArrayAccesses(p => p + 1);
       count[arr[i] - min]++;
       await sleep(101 - speed);
     }
-    
     for (let i = 1; i < range; i++) count[i] += count[i - 1];
-    
     for (let i = arr.length - 1; i >= 0; i--) {
       if (stopRef.current) return;
       output[count[arr[i] - min] - 1] = arr[i];
       count[arr[i] - min]--;
     }
-    
     for (let i = 0; i < arr.length; i++) {
       if (stopRef.current) return;
       arr[i] = output[i];
@@ -560,16 +637,13 @@ const SortingVisualizer = () => {
     const bucketCnt = Math.floor(Math.sqrt(arr.length));
     const bucketSize = Math.ceil((max - min + 1) / bucketCnt);
     const buckets = Array.from({ length: bucketCnt }, () => []);
-    
     for (let i = 0; i < arr.length; i++) {
       if (stopRef.current) return;
       setComparing([i]);
-      setArrayAccesses(p => p + 1);
       const bucketIdx = Math.min(Math.floor((arr[i] - min) / bucketSize), bucketCnt - 1);
       buckets[bucketIdx].push(arr[i]);
       await sleep(101 - speed);
     }
-    
     let idx = 0;
     for (let bucket of buckets) {
       if (stopRef.current) return;
@@ -590,25 +664,20 @@ const SortingVisualizer = () => {
     const n = arr.length;
     const output = new Array(n).fill(0);
     const count = new Array(10).fill(0);
-    
     for (let i = 0; i < n; i++) {
       if (stopRef.current) return;
       const digit = Math.floor(arr[i] / exp) % 10;
       count[digit]++;
       setComparing([i]);
-      setArrayAccesses(p => p + 1);
       await sleep(101 - speed);
     }
-    
     for (let i = 1; i < 10; i++) count[i] += count[i - 1];
-    
     for (let i = n - 1; i >= 0; i--) {
       if (stopRef.current) return;
       const digit = Math.floor(arr[i] / exp) % 10;
       output[count[digit] - 1] = arr[i];
       count[digit]--;
     }
-    
     for (let i = 0; i < n; i++) {
       if (stopRef.current) return;
       arr[i] = output[i];
@@ -630,15 +699,12 @@ const SortingVisualizer = () => {
   const msdRadixSortHelper = async (arr, l, r, exp) => {
     if (stopRef.current || l >= r || exp < 1) return;
     const buckets = Array.from({ length: 10 }, () => []);
-    
     for (let i = l; i <= r; i++) {
       const digit = Math.floor(arr[i] / exp) % 10;
       buckets[digit].push(arr[i]);
       setComparing([i]);
-      setArrayAccesses(p => p + 1);
       await sleep(101 - speed);
     }
-    
     let idx = l;
     for (let i = 0; i < 10; i++) {
       const start = idx;
@@ -668,31 +734,25 @@ const SortingVisualizer = () => {
     if (arr.length === 0) return;
     const max = Math.max(...arr);
     const base = 16;
-    
     for (let exp = 1; Math.floor(max / exp) > 0; exp *= base) {
       if (stopRef.current) return;
       const n = arr.length;
       const output = new Array(n).fill(0);
       const count = new Array(base).fill(0);
-      
       for (let i = 0; i < n; i++) {
         if (stopRef.current) return;
         const digit = Math.floor(arr[i] / exp) % base;
         count[digit]++;
         setComparing([i]);
-        setArrayAccesses(p => p + 1);
         await sleep(101 - speed);
       }
-      
       for (let i = 1; i < base; i++) count[i] += count[i - 1];
-      
       for (let i = n - 1; i >= 0; i--) {
         if (stopRef.current) return;
         const digit = Math.floor(arr[i] / exp) % base;
         output[count[digit] - 1] = arr[i];
         count[digit]--;
       }
-      
       for (let i = 0; i < n; i++) {
         if (stopRef.current) return;
         arr[i] = output[i];
@@ -704,63 +764,144 @@ const SortingVisualizer = () => {
     setSorted(Array.from({ length: arr.length }, (_, i) => i));
   };
 
-  const slprSort = async (arr) => {
-    if (arr.length === 0) return;
-    const max = Math.max(...arr);
-    const base = 16;
-    let activeIndices = Array.from({ length: arr.length }, (_, i) => i);
-    
-    for (let exp = 1; Math.floor(max / exp) > 0; exp *= base) {
+  // --- SLPR Sorting Implementation ---
+
+  // Algorithm 2: Counting-Sort-by-Digit(A, start, end, div, base)
+  const countingSortByDigitSLPR = async (arr, start, end, div, base) => {
+    const n = end - start;
+    if (n <= 1) return;
+
+    // Initialize count and output arrays
+    const count = new Array(base).fill(0);
+    const output = new Array(n).fill(0);
+
+    // Count frequencies
+    for (let i = start; i < end; i++) {
       if (stopRef.current) return;
-      if (activeIndices.length <= 1) break;
+      const digit = Math.floor(arr[i] / div) % base;
+      count[digit]++;
+      setComparing([i]); // Visualization
+      await sleep(101 - speed);
+    }
+
+    // Accumulate counts
+    for (let i = 1; i < base; i++) {
+      count[i] += count[i - 1];
+    }
+
+    // Build output array
+    for (let i = end - 1; i >= start; i--) {
+      if (stopRef.current) return;
+      const digit = Math.floor(arr[i] / div) % base;
+      output[count[digit] - 1] = arr[i];
+      count[digit]--;
+    }
+
+    // Copy back to original array
+    for (let i = 0; i < n; i++) {
+      if (stopRef.current) return;
+      arr[start + i] = output[i];
+      setArray([...arr]);
+      await sleep(101 - speed);
+    }
+  };
+
+  // Helper: Stable Partition for Algorithm 1
+  const stablePartition = async (arr, start, end, div) => {
+    // Condition: floor(x / div) == 0
+    // We want to move elements satisfying this condition to the front of [start, end)
+    
+    // Visualization note: In-place stable partition is complex to visualize smoothly.
+    // For visualization purposes, we use an O(N) auxiliary approach which is stable.
+    
+    const trueList = [];
+    const falseList = [];
+    
+    for (let i = start; i < end; i++) {
+      if (stopRef.current) return start;
+      setComparing([i]);
+      await sleep(101 - speed);
       
-      const n = activeIndices.length;
-      const tempArr = activeIndices.map(i => arr[i]);
-      const output = new Array(n).fill(0);
-      const count = new Array(base).fill(0);
-      const originalIndices = [...activeIndices];
-      
-      for (let i = 0; i < n; i++) {
-        if (stopRef.current) return;
-        const digit = Math.floor(tempArr[i] / exp) % base;
-        count[digit]++;
-        setComparing([originalIndices[i]]);
-        setArrayAccesses(p => p + 1);
-        await sleep(101 - speed);
+      const val = arr[i];
+      if (Math.floor(val / div) === 0) {
+        trueList.push(val);
+      } else {
+        falseList.push(val);
       }
-      
-      for (let i = 1; i < base; i++) count[i] += count[i - 1];
-      
-      const newActiveIndices = [];
-      const outputIndices = new Array(n).fill(0);
-      
-      for (let i = n - 1; i >= 0; i--) {
-        if (stopRef.current) return;
-        const digit = Math.floor(tempArr[i] / exp) % base;
-        const pos = count[digit] - 1;
-        output[pos] = tempArr[i];
-        outputIndices[pos] = originalIndices[i];
-        count[digit]--;
-        
-        if (Math.floor(tempArr[i] / (exp * base)) > 0) {
-          newActiveIndices.push(outputIndices[pos]);
-        } else {
-          setSorted(p => [...p, originalIndices[i]]);
-        }
-      }
-      
-      for (let i = 0; i < n; i++) {
-        if (stopRef.current) return;
-        arr[outputIndices[i]] = output[i];
-        setArray([...arr]);
-        await sleep(101 - speed);
-      }
-      
-      activeIndices = newActiveIndices.reverse();
     }
     
+    const partitionPoint = start + trueList.length;
+    
+    // Write back combined results
+    const combined = [...trueList, ...falseList];
+    for (let i = 0; i < combined.length; i++) {
+      if (stopRef.current) return start;
+      arr[start + i] = combined[i];
+      setArray([...arr]);
+      // Highlight swap/write:
+      setSwapping([start + i]);
+      await sleep(101 - speed);
+      setSwapping([]);
+    }
+    
+    return partitionPoint;
+  };
+
+  // Algorithm 1: SLPR-Sort(A)
+  const slprSort = async (arr) => {
+    const n = arr.length;
+    if (n <= 1) return;
+
+    const maxVal = Math.max(...arr);
+    if (maxVal < 0) return;
+
+    // UPDATED: Use Base 10 to match standard LSD Radix Sort logic.
+    // This reduces the number of rounds to align with LSD (~3 rounds for 500 items).
+    const base = 10; 
+    
+    // R <- floor(log_base(maxVal)) + 1
+    const R = Math.floor(Math.log(maxVal) / Math.log(base)) + 1;
+
+    // If R <= 1, simple counting sort suffices
+    if (R <= 1) {
+      await countingSortByDigitSLPR(arr, 0, n, 1, base);
+      setSorted(Array.from({ length: n }, (_, i) => i));
+      return;
+    }
+
+    // Initial pass (LSD)
+    await countingSortByDigitSLPR(arr, 0, n, 1, base);
+    
+    let firstActive = 0;
+    
+    // Loop passes
+    for (let r = 2; r < R; r++) {
+      if (stopRef.current) return;
+      
+      const div = Math.pow(base, r - 1);
+      
+      // Partition: moves elements with 0 at current digit (and higher) to front
+      const partitionPoint = await stablePartition(arr, firstActive, n, div);
+      
+      // Mark partitioned elements as sorted (visually turn GREEN)
+      // Elements to the left of partitionPoint are now done.
+      const newSorted = [];
+      for(let k=0; k < partitionPoint; k++) newSorted.push(k);
+      setSorted(newSorted);
+
+      // Sort only the active range
+      await countingSortByDigitSLPR(arr, partitionPoint, n, div, base);
+      
+      firstActive = partitionPoint;
+      if (firstActive === n) break;
+    }
+
+    // Final pass
+    const div = Math.pow(base, R - 1);
+    await countingSortByDigitSLPR(arr, firstActive, n, div, base);
+    
+    setSorted(Array.from({ length: n }, (_, i) => i));
     setComparing([]);
-    setSorted(Array.from({ length: arr.length }, (_, i) => i));
   };
 
   // --- Controls & Handlers ---
@@ -773,8 +914,6 @@ const SortingVisualizer = () => {
     setComparing([]);
     setSorted([]);
     setSwapping([]);
-    setComparisons(0);
-    setArrayAccesses(0);
     
     const arrCopy = [...array];
     const sortFunctions = {
@@ -807,75 +946,68 @@ const SortingVisualizer = () => {
     pauseRef.current = !pauseRef.current;
   };
 
-  // Completed Reset function using stopRef from Version 2
   const reset = () => {
     stopRef.current = true;
     setSorting(false);
     setPaused(false);
     pauseRef.current = false;
-    // Timeout ensures sorting loops read stopRef before we wipe the array
     setTimeout(() => {
       stopRef.current = false;
       generateArray(inputType);
     }, 100);
   };
 
-  // UI helper from Version 1
   const getBarColor = (idx) => {
-    if (sorted.includes(idx)) return 'bg-green-500';
+    if (sorted.includes(idx)) return 'bg-green-500'; // Success!
     if (swapping.includes(idx)) return 'bg-red-500';
     if (comparing.includes(idx)) return 'bg-yellow-400';
-    return 'bg-blue-500';
+    return 'bg-blue-600';
   };
 
   const maxHeight = 400;
 
-  // --- JSX Render (Rich UI from Version 1) ---
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-6">
+    <div className="min-h-screen bg-[#0d1117] text-gray-100 p-6 font-sans">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold mb-3 bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-            Advanced Sorting Algorithm Visualizer
+        <div className="text-left mb-8">
+          <h1 className="text-4xl font-bold mb-1 text-white">
+            Sorting Algorithm Visualizer
           </h1>
-          <p className="text-gray-300 text-lg">Featuring SLPR Research Innovation</p>
+          <p className="text-gray-400 text-sm">Featuring SLPR Research</p>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-2 mb-6 bg-slate-800/50 p-2 rounded-lg backdrop-blur">
+        <div className="flex gap-2 mb-6">
           <button
             onClick={() => setActiveTab('visualizer')}
-            className={`flex-1 py-3 px-6 rounded-lg font-medium transition-all ${
+            className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
               activeTab === 'visualizer' 
-                ? 'bg-blue-600 shadow-lg shadow-blue-500/50' 
-                : 'bg-slate-700/50 hover:bg-slate-700'
+                ? 'bg-orange-600 text-white' 
+                : 'bg-[#1e2329] text-gray-400 hover:bg-[#262c34]'
             }`}
           >
-            <Play className="inline mr-2" size={18} />
             Visualizer
           </button>
           <button
             onClick={() => setActiveTab('slpr')}
-            className={`flex-1 py-3 px-6 rounded-lg font-medium transition-all ${
+            className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
               activeTab === 'slpr' 
-                ? 'bg-purple-600 shadow-lg shadow-purple-500/50' 
-                : 'bg-slate-700/50 hover:bg-slate-700'
+                ? 'bg-orange-600 text-white' 
+                : 'bg-[#1e2329] text-gray-400 hover:bg-[#262c34]'
             }`}
           >
-            <Zap className="inline mr-2" size={18} />
             SLPR Research
           </button>
           <button
             onClick={() => setActiveTab('algorithms')}
-            className={`flex-1 py-3 px-6 rounded-lg font-medium transition-all ${
+            className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
               activeTab === 'algorithms' 
-                ? 'bg-green-600 shadow-lg shadow-green-500/50' 
-                : 'bg-slate-700/50 hover:bg-slate-700'
+                ? 'bg-orange-600 text-white' 
+                : 'bg-[#1e2329] text-gray-400 hover:bg-[#262c34]'
             }`}
           >
-            <BookOpen className="inline mr-2" size={18} />
-            All Algorithms
+            Algorithms
           </button>
         </div>
 
@@ -883,62 +1015,69 @@ const SortingVisualizer = () => {
         {activeTab === 'visualizer' && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Controls Sidebar */}
-            <div className="lg:col-span-1 bg-slate-800/50 backdrop-blur p-6 rounded-xl border border-slate-700">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Settings size={20} />
-                Controls
-              </h3>
+            <div className="lg:col-span-1 bg-[#161b22] p-5 rounded-lg border border-[#30363d]">
+              <h3 className="text-lg font-bold mb-6 text-white">Controls</h3>
               
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Algorithm</label>
-                  <select
-                    value={currentAlgo}
-                    onChange={(e) => setCurrentAlgo(e.target.value)}
-                    disabled={sorting}
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <optgroup label="Comparison-Based">
-                      <option value="bubble">Bubble Sort</option>
-                      <option value="selection">Selection Sort</option>
-                      <option value="insertion">Insertion Sort</option>
-                      <option value="merge">Merge Sort</option>
-                      <option value="quick">Quick Sort</option>
-                      <option value="heap">Heap Sort</option>
-                      <option value="tim">Tim Sort</option>
-                      <option value="intro">Intro Sort</option>
-                    </optgroup>
-                    <optgroup label="Non-Comparison Based">
-                      <option value="counting">Counting Sort</option>
-                      <option value="bucket">Bucket Sort</option>
-                      <option value="lsdRadix">LSD Radix Sort</option>
-                      <option value="msdRadix">MSD Radix Sort</option>
-                      <option value="baseNRadix">Base-n Radix (BNRS)</option>
-                      <option value="slpr">SLPR (Research) 🔬</option>
-                    </optgroup>
-                  </select>
+                  <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wider">Algorithm</label>
+                  <div className="relative">
+                    <select
+                      value={currentAlgo}
+                      onChange={(e) => setCurrentAlgo(e.target.value)}
+                      disabled={sorting}
+                      className="w-full bg-[#0d1117] border border-[#30363d] rounded-md px-3 py-2 text-sm text-gray-200 focus:ring-1 focus:ring-orange-500 focus:outline-none appearance-none"
+                    >
+                      <optgroup label="Comparison-Based">
+                        <option value="bubble">Bubble Sort</option>
+                        <option value="selection">Selection Sort</option>
+                        <option value="insertion">Insertion Sort</option>
+                        <option value="merge">Merge Sort</option>
+                        <option value="quick">Quick Sort</option>
+                        <option value="heap">Heap Sort</option>
+                        <option value="tim">Tim Sort</option>
+                        <option value="intro">Introsort</option>
+                      </optgroup>
+                      <optgroup label="Non-Comparison Based">
+                        <option value="counting">Counting Sort</option>
+                        <option value="bucket">Bucket Sort</option>
+                        <option value="lsdRadix">LSD Radix Sort</option>
+                        <option value="msdRadix">MSD Radix Sort</option>
+                        <option value="baseNRadix">Base-n Radix</option>
+                        <option value="slpr">SLPR (Research)</option>
+                      </optgroup>
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Input Type</label>
-                  <select
-                    value={inputType}
-                    onChange={(e) => setInputType(e.target.value)}
-                    disabled={sorting}
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="random">Random</option>
-                    <option value="nearly-sorted">Nearly Sorted</option>
-                    <option value="reversed">Reversed</option>
-                    <option value="few-unique">Few Unique</option>
-                    <option value="skewed">Skewed (SLPR Showcase)</option>
-                  </select>
+                  <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wider">Input Type</label>
+                  <div className="relative">
+                    <select
+                      value={inputType}
+                      onChange={(e) => setInputType(e.target.value)}
+                      disabled={sorting}
+                      className="w-full bg-[#0d1117] border border-[#30363d] rounded-md px-3 py-2 text-sm text-gray-200 focus:ring-1 focus:ring-orange-500 focus:outline-none appearance-none"
+                    >
+                      <option value="random">Random</option>
+                      <option value="nearly-sorted">Nearly Sorted</option>
+                      <option value="reversed">Reversed</option>
+                      <option value="few-unique">Few Unique</option>
+                      <option value="skewed">Skewed (SLPR Showcase)</option>
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Array Size: {arraySize}
-                  </label>
+                  <div className="flex justify-between mb-2">
+                    <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Size: {arraySize}</label>
+                  </div>
                   <input
                     type="range"
                     min="10"
@@ -946,112 +1085,87 @@ const SortingVisualizer = () => {
                     value={arraySize}
                     onChange={(e) => setArraySize(Number(e.target.value))}
                     disabled={sorting}
-                    className="w-full"
+                    className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Speed: {speed}
-                  </label>
+                  <div className="flex justify-between mb-2">
+                    <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Speed: {speed}</label>
+                  </div>
                   <input
                     type="range"
                     min="1"
                     max="100"
                     value={speed}
                     onChange={(e) => setSpeed(Number(e.target.value))}
-                    className="w-full"
+                    className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
                   />
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-3 pt-4">
                   <button
                     onClick={sorting ? togglePause : startSorting}
                     disabled={!sorting && array.length === 0}
-                    className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-slate-700 disabled:cursor-not-allowed py-3 rounded-lg font-medium transition-all shadow-lg"
+                    className="flex-1 bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-md font-medium transition-colors flex items-center justify-center gap-2"
                   >
-                    {sorting ? (paused ? <Play size={18} className="inline" /> : <Pause size={18} className="inline" />) : <Play size={18} className="inline" />}
-                    {sorting ? (paused ? ' Resume' : ' Pause') : ' Start'}
+                    {sorting ? (paused ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />) : <Play size={16} fill="currentColor" />}
+                    {sorting ? (paused ? 'Resume' : 'Pause') : 'Start'}
                   </button>
                   <button
                     onClick={reset}
-                    className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-lg font-medium transition-all shadow-lg"
+                    className="flex-1 bg-[#21262d] hover:bg-[#30363d] text-gray-200 py-3 rounded-md font-medium transition-colors flex items-center justify-center gap-2 border border-[#363b42]"
                   >
-                    <RotateCcw size={18} className="inline" /> Reset
+                    <RotateCcw size={16} /> Reset
                   </button>
-                </div>
-
-                <div className="mt-6 pt-6 border-t border-slate-700">
-                  <h4 className="font-semibold mb-3">Statistics</h4>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-400">Comparisons:</span>
-                      <span className="font-mono">{comparisons}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-400">Array Accesses:</span>
-                      <span className="font-mono">{arrayAccesses}</span>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
 
             {/* Visualization Area */}
-            <div className="lg:col-span-3 space-y-6">
-              {/* Algorithm Info Card */}
-              <div className="bg-slate-800/50 backdrop-blur p-6 rounded-xl border border-slate-700">
-                <div className="flex items-start gap-3">
-                  <Info className="text-blue-400 mt-1 flex-shrink-0" size={20} />
-                  <div>
-                    <h3 className="text-xl font-bold mb-2">{algorithms[currentAlgo].name}</h3>
-                    <p className="text-gray-300 mb-4">{algorithms[currentAlgo].description}</p>
-                    
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="text-gray-400">Category:</span>
-                        <span className="ml-2 font-medium">{algorithms[currentAlgo].category}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-400">Stable:</span>
-                        <span className="ml-2 font-medium">{algorithms[currentAlgo].stable ? 'Yes' : 'No'}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-gray-400">Time Complexity:</span>
-                        <div className="ml-2 mt-1">
-                          <span className="text-green-400">Best: {algorithms[currentAlgo].timeComplexity.best}</span>
-                          <span className="mx-2">|</span>
-                          <span className="text-yellow-400">Avg: {algorithms[currentAlgo].timeComplexity.avg}</span>
-                          <span className="mx-2">|</span>
-                          <span className="text-red-400">Worst: {algorithms[currentAlgo].timeComplexity.worst}</span>
+            <div className="lg:col-span-3 space-y-4">
+              {/* Info Banner with Pseudocode */}
+              <div className="bg-[#161b22] p-4 rounded-lg border border-[#30363d] grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Left: Description & Stats */}
+                <div>
+                    <div className="flex justify-between items-start mb-2">
+                        <h3 className="font-bold text-white text-lg">{algorithms[currentAlgo].name}</h3>
+                        <div className="text-xs text-gray-500 font-mono">
+                            <span className="mr-3">T: <span className="text-orange-400">{algorithms[currentAlgo].timeComplexity.avg}</span></span>
+                            <span>S: {algorithms[currentAlgo].spaceComplexity}</span>
                         </div>
-                      </div>
-                      <div>
-                        <span className="text-gray-400">Space:</span>
-                        <span className="ml-2 font-medium">{algorithms[currentAlgo].spaceComplexity}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-400">Method:</span>
-                        <span className="ml-2 font-medium">{algorithms[currentAlgo].method}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-gray-400">Best For:</span>
-                        <span className="ml-2 font-medium">{algorithms[currentAlgo].bestFor}</span>
-                      </div>
                     </div>
-                  </div>
+                    <p className="text-gray-400 text-sm mb-3">{algorithms[currentAlgo].description}</p>
+                    <div className="flex gap-2 text-xs">
+                        <span className="px-2 py-1 bg-[#21262d] rounded border border-[#30363d] text-gray-300">
+                            {algorithms[currentAlgo].stable ? 'Stable' : 'Unstable'}
+                        </span>
+                        <span className="px-2 py-1 bg-[#21262d] rounded border border-[#30363d] text-gray-300">
+                            {algorithms[currentAlgo].method}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Right: Pseudocode Block */}
+                <div className="hidden md:block bg-[#0d1117] p-3 rounded border border-[#30363d] font-mono text-xs text-gray-400 overflow-hidden">
+                    <div className="flex justify-between items-center mb-1 border-b border-[#30363d] pb-1">
+                        <span className="text-gray-500 uppercase tracking-wider text-[10px]">Logic</span>
+                    </div>
+                    <pre className="whitespace-pre-wrap leading-tight text-green-400/80">
+                        {algorithms[currentAlgo].pseudo || "// Logic not available"}
+                    </pre>
                 </div>
               </div>
 
-              {/* Visualization Canvas */}
-              <div className="bg-slate-800/50 backdrop-blur p-6 rounded-xl border border-slate-700">
+              {/* Canvas */}
+              <div className="bg-[#161b22] p-6 rounded-lg border border-[#30363d] min-h-[500px] flex flex-col justify-end">
                 <div className="flex items-end justify-center gap-px h-[400px]" style={{ alignItems: 'flex-end' }}>
                   {array.map((value, idx) => {
                     const barHeight = (value / Math.max(...array)) * maxHeight;
                     return (
                       <div
                         key={idx}
-                        className={`${getBarColor(idx)} transition-all duration-200 rounded-t`}
+                        className={`${getBarColor(idx)} rounded-t-sm`}
                         style={{
                           height: `${barHeight}px`,
                           width: `${Math.max(2, 800 / array.length)}px`,
@@ -1061,283 +1175,50 @@ const SortingVisualizer = () => {
                     );
                   })}
                 </div>
-                
-                <div className="mt-4 flex gap-4 text-sm justify-center">
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-blue-500 rounded"></div>
-                    <span>Unsorted</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-yellow-400 rounded"></div>
-                    <span>Comparing</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-red-500 rounded"></div>
-                    <span>Swapping</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-green-500 rounded"></div>
-                    <span>Sorted</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* SLPR Research Tab */}
+        {/* SLPR Research Tab Content */}
         {activeTab === 'slpr' && (
-          <div className="bg-slate-800/50 backdrop-blur p-8 rounded-xl border border-purple-500/50">
+          <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d]">
             <div className="max-w-4xl mx-auto">
-              <div className="text-center mb-8">
-                <h2 className="text-4xl font-bold mb-3 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-                  SLPR: Stable Logical Partition Radix Sort
-                </h2>
-                <p className="text-xl text-gray-300">Novel Optimization of Base-n Radix Sort</p>
-              </div>
-
-              <div className="space-y-6">
-                <section className="bg-slate-700/50 p-6 rounded-lg">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-400">Research Innovation</h3>
-                  <p className="text-gray-300 mb-4">
-                    SLPR introduces an adaptive partitioning mechanism that significantly improves upon traditional Base-n Radix Sort (BNRS) by dynamically reducing the active problem size during sorting passes.
-                  </p>
-                  <p className="text-gray-300">
-                    Unlike BNRS which processes all elements in every pass, SLPR intelligently partitions already-sorted elements, reprocessing only the active region that still requires sorting. This optimization is particularly powerful for skewed distributions where a significant portion of elements reach their final positions early.
-                  </p>
-                </section>
-
-                <section className="bg-slate-700/50 p-6 rounded-lg">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-400">Key Advantages</h3>
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div className="bg-slate-800/50 p-4 rounded">
-                      <h4 className="font-semibold text-lg mb-2 text-green-400">Performance Gain</h4>
-                      <p className="text-gray-300 text-sm">
-                        Achieves up to 40% reduction in execution time compared to BNRS on skewed datasets (Zipfian distribution)
-                      </p>
-                    </div>
-                    <div className="bg-slate-800/50 p-4 rounded">
-                      <h4 className="font-semibold text-lg mb-2 text-blue-400">Adaptive Complexity</h4>
-                      <p className="text-gray-300 text-sm">
-                        Time complexity: O(d·p·n) where p is the proportion of active elements, often p &lt; 0.5 for real-world data
-                      </p>
-                    </div>
-                    <div className="bg-slate-800/50 p-4 rounded">
-                      <h4 className="font-semibold text-lg mb-2 text-yellow-400">Stability Preserved</h4>
-                      <p className="text-gray-300 text-sm">
-                        Maintains stable sorting property, crucial for multi-key sorting and maintaining input order
-                      </p>
-                    </div>
-                    <div className="bg-slate-800/50 p-4 rounded">
-                      <h4 className="font-semibold text-lg mb-2 text-pink-400">Real-World Optimization</h4>
-                      <p className="text-gray-300 text-sm">
-                        Excels on real-world datasets with non-uniform distributions (web analytics, sensor data, etc.)
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="bg-slate-700/50 p-6 rounded-lg">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-400">Algorithm Overview</h3>
-                  <div className="space-y-4 text-gray-300">
-                    <div>
-                      <h4 className="font-semibold text-lg mb-2">Phase 1: Digit-by-Digit Processing</h4>
-                      <p className="text-sm">
-                        Process elements from most significant to least significant digit (or vice versa), similar to standard radix sort
-                      </p>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-lg mb-2">Phase 2: Logical Partitioning</h4>
-                      <p className="text-sm">
-                        After each pass, identify elements that have reached their final sorted positions and logically partition them out
-                      </p>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-lg mb-2">Phase 3: Active Region Processing</h4>
-                      <p className="text-sm">
-                        Subsequent passes only process the active region, dramatically reducing computational overhead
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="bg-slate-700/50 p-6 rounded-lg">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-400">When to Use SLPR</h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="text-green-400 font-bold">✓</div>
-                      <div>
-                        <p className="font-semibold">Skewed Distributions</p>
-                        <p className="text-sm text-gray-400">Zipfian, power-law, or heavily skewed integer datasets</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="text-green-400 font-bold">✓</div>
-                      <div>
-                        <p className="font-semibold">Large Integer Sorting</p>
-                        <p className="text-sm text-gray-400">When k (max value) is significantly larger than traditional comparison sorts can handle efficiently</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="text-green-400 font-bold">✓</div>
-                      <div>
-                        <p className="font-semibold">Stability Required</p>
-                        <p className="text-sm text-gray-400">Multi-key sorting scenarios where order preservation matters</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="text-yellow-400 font-bold">~</div>
-                      <div>
-                        <p className="font-semibold">Uniform Distributions</p>
-                        <p className="text-sm text-gray-400">Performance comparable to BNRS, but no significant advantage</p>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="bg-gradient-to-r from-purple-900/50 to-pink-900/50 p-6 rounded-lg border border-purple-500/30">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-300">Benchmark Results</h3>
-                  <div className="bg-slate-900/50 p-4 rounded font-mono text-sm space-y-2">
-                    <div className="grid grid-cols-3 gap-4 pb-2 border-b border-slate-700 font-bold">
-                      <div>Distribution</div>
-                      <div>BNRS Time</div>
-                      <div className="text-green-400">SLPR Time (Improvement)</div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>Uniform Random</div>
-                      <div>100ms</div>
-                      <div className="text-gray-400">98ms (2%)</div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>Zipfian (α=1.5)</div>
-                      <div>100ms</div>
-                      <div className="text-green-400">65ms (35% faster)</div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>Power Law</div>
-                      <div>100ms</div>
-                      <div className="text-green-400">60ms (40% faster)</div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>Heavy Skew (70/30)</div>
-                      <div>100ms</div>
-                      <div className="text-green-400">72ms (28% faster)</div>
-                    </div>
-                  </div>
-                  <p className="text-sm text-gray-400 mt-3">
-                    *Benchmarks performed on n=1,000,000 elements, k=10^6 range
-                  </p>
-                </section>
-
-                <section className="bg-slate-700/50 p-6 rounded-lg">
-                  <h3 className="text-2xl font-bold mb-4 text-purple-400">Applications</h3>
-                  <div className="grid md:grid-cols-2 gap-4 text-sm">
-                    <div className="flex items-start gap-2">
-                      <span className="text-purple-400">►</span>
-                      <div>
-                        <p className="font-semibold">Log File Analysis</p>
-                        <p className="text-gray-400">Sorting timestamps, user IDs with skewed access patterns</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="text-purple-400">►</span>
-                      <div>
-                        <p className="font-semibold">Database Indexing</p>
-                        <p className="text-gray-400">Creating indices on columns with non-uniform value distributions</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="text-purple-400">►</span>
-                      <div>
-                        <p className="font-semibold">Network Packet Processing</p>
-                        <p className="text-gray-400">Sorting by IP addresses with geographic clustering</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="text-purple-400">►</span>
-                      <div>
-                        <p className="font-semibold">Scientific Computing</p>
-                        <p className="text-gray-400">Particle simulations with clustered spatial distributions</p>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                <div className="text-center pt-6">
-                  <button
-                    onClick={() => {
-                      setActiveTab('visualizer');
-                      setCurrentAlgo('slpr');
-                      setInputType('skewed');
-                    }}
-                    className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 px-8 py-4 rounded-lg font-bold text-lg shadow-xl shadow-purple-500/50 transition-all"
-                  >
-                    Visualize SLPR in Action →
-                  </button>
+              <h2 className="text-3xl font-bold mb-6 text-white text-center">SLPR: Stable Logical Partition Radix Sort</h2>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="bg-[#0d1117] p-6 rounded border border-[#30363d]">
+                    <h3 className="text-orange-500 font-bold text-xl mb-3">Research Abstract</h3>
+                    <p className="text-gray-400 leading-relaxed">
+                        SLPR improves upon Base-n Radix Sort by implementing an adaptive partitioning mechanism.
+                        It dynamically identifies and excludes already-sorted segments from subsequent passes,
+                        drastically reducing memory writes on skewed datasets.
+                    </p>
+                </div>
+                <div className="bg-[#0d1117] p-6 rounded border border-[#30363d]">
+                    <h3 className="text-blue-500 font-bold text-xl mb-3">Performance Metrics</h3>
+                    <ul className="space-y-2 text-gray-400">
+                        <li>• <span className="text-white">Time Complexity:</span> O(d·p·n)</li>
+                        <li>• <span className="text-white">Zipfian Speedup:</span> ~35% over Standard BNRS</li>
+                        <li>• <span className="text-white">Stability:</span> Preserved</li>
+                    </ul>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* All Algorithms Tab */}
+        {/* Algorithms Tab Content */}
         {activeTab === 'algorithms' && (
-          <div className="space-y-6">
-            <div className="bg-slate-800/50 backdrop-blur p-6 rounded-xl border border-slate-700">
-              <h2 className="text-3xl font-bold mb-6">Comparison-Based Sorting Algorithms</h2>
-              <div className="grid md:grid-cols-2 gap-4">
-                {Object.entries(algorithms).filter(([_, algo]) => algo.category === 'Comparison-Based').map(([key, algo]) => (
-                  <div key={key} className="bg-slate-700/50 p-5 rounded-lg hover:bg-slate-700 transition-all cursor-pointer"
-                       onClick={() => { setCurrentAlgo(key); setActiveTab('visualizer'); }}>
-                    <h3 className="text-xl font-bold mb-2 text-blue-400">{algo.name}</h3>
-                    <p className="text-sm text-gray-300 mb-3">{algo.description}</p>
-                    <div className="space-y-1 text-xs">
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Time:</span>
-                        <span>{algo.timeComplexity.avg}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Space:</span>
-                        <span>{algo.spaceComplexity}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Stable:</span>
-                        <span>{algo.stable ? 'Yes' : 'No'}</span>
-                      </div>
+          <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d]">
+            <h2 className="text-2xl font-bold mb-6 text-white">Algorithm Library</h2>
+            <div className="grid md:grid-cols-3 gap-4">
+                {Object.entries(algorithms).map(([key, algo]) => (
+                    <div key={key} onClick={() => { setCurrentAlgo(key); setActiveTab('visualizer'); }} 
+                         className="p-4 bg-[#0d1117] rounded border border-[#30363d] hover:border-orange-500 cursor-pointer transition-colors group">
+                        <h3 className="text-white font-bold group-hover:text-orange-500 transition-colors">{algo.name}</h3>
+                        <p className="text-xs text-gray-500 mt-1">{algo.category}</p>
                     </div>
-                  </div>
                 ))}
-              </div>
-            </div>
-
-            <div className="bg-slate-800/50 backdrop-blur p-6 rounded-xl border border-slate-700">
-              <h2 className="text-3xl font-bold mb-6">Non-Comparison Based Sorting Algorithms</h2>
-              <div className="grid md:grid-cols-2 gap-4">
-                {Object.entries(algorithms).filter(([_, algo]) => algo.category === 'Non-Comparison Based').map(([key, algo]) => (
-                  <div key={key} className={`p-5 rounded-lg hover:bg-slate-700 transition-all cursor-pointer ${key === 'slpr' ? 'bg-gradient-to-r from-purple-900/50 to-pink-900/50 border-2 border-purple-500' : 'bg-slate-700/50'}`}
-                       onClick={() => { setCurrentAlgo(key); setActiveTab('visualizer'); }}>
-                    <h3 className="text-xl font-bold mb-2 text-purple-400">
-                      {algo.name}
-                      {key === 'slpr' && <span className="ml-2 text-xs bg-purple-600 px-2 py-1 rounded">RESEARCH</span>}
-                    </h3>
-                    <p className="text-sm text-gray-300 mb-3">{algo.description}</p>
-                    <div className="space-y-1 text-xs">
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Time:</span>
-                        <span>{algo.timeComplexity.avg}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Space:</span>
-                        <span>{algo.spaceComplexity}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-400">Stable:</span>
-                        <span>{algo.stable ? 'Yes' : 'No'}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         )}
