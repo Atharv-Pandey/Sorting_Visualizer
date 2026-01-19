@@ -14,14 +14,12 @@ const SortingVisualizer = () => {
   const [inputType, setInputType] = useState('random');
   const [paused, setPaused] = useState(false);
   
-  // New state for visualizing SLPR specifics
   const [algoInfo, setAlgoInfo] = useState({ base: 0, div: 0, phase: '' });
   
   const pauseRef = useRef(false);
   const stopRef = useRef(false);
 
   const algorithms = {
-    // Comparison-Based Sorts
     bubble: { 
       name: 'Bubble Sort', 
       category: 'Comparison-Based',
@@ -234,13 +232,13 @@ while maxVal / exp > 0
     baseNRadix: { 
       name: 'Base-n Radix Sort (BNRS)', 
       category: 'Non-Comparison Based',
-      timeComplexity: { best: 'O(d·n)', avg: 'O(d·n)', worst: 'O(d·n)' },
-      spaceComplexity: 'O(n + k)',
+      timeComplexity: { best: 'O(c·n)', avg: 'O(c·n)', worst: 'O(c·n)' },
+      spaceComplexity: 'O(n)',
       stable: true,
       method: 'Distribution',
-      description: 'Radix sort with configurable base n, reducing number of passes.',
+      description: 'Radix sort with configurable base n. c = log_n(k).',
       bestFor: 'Large k values, tunable performance',
-      pseudo: `base = 16
+      pseudo: `base = n
 for exp = 1 to maxVal step *base
   count = zeroArray(base)
   for x in A: count[digit(x, exp)]++
@@ -250,12 +248,12 @@ for exp = 1 to maxVal step *base
     slpr: { 
       name: 'SLPR (Novel Research)', 
       category: 'Non-Comparison Based',
-      timeComplexity: { best: 'O(d·n)', avg: 'O(d·p·n)', worst: 'O(d·n)' },
+      timeComplexity: { best: 'O(n)', avg: 'O(c·n)', worst: 'O(c·n)' },
       spaceComplexity: 'O(n)',
       stable: true,
       method: 'Adaptive Partitioning',
-      description: 'Stable Logical Partition Radix Sort - optimizes BNRS by partitioning sorted elements, only reprocessing active region.',
-      bestFor: 'Skewed data where p>0.5 elements sorted early',
+      description: 'Optimized BNRS. Uses partitioning to skip sorted elements. Speedup is subject to skewed datasets. c = log_n(k).',
+      bestFor: 'Skewed data (Effective O(n))',
       pseudo: `Algorithm SLPR-Sort(A):
   R <- floor(log_n(max(A))) + 1
   Counting-Sort-by-Digit(A, 0, n, 1, n)
@@ -273,9 +271,7 @@ for exp = 1 to maxVal step *base
   const generateArray = (type) => {
     let newArray = [];
     const max = 500;
-    
-    // We scale max value for SLPR to ensure recursion depth > 2
-    const slprMax = Math.pow(arraySize, 3); // Ensures roughly 3 passes
+    const slprMax = Math.pow(arraySize, 3);
 
     switch(type) {
       case 'random':
@@ -297,19 +293,13 @@ for exp = 1 to maxVal step *base
         newArray = Array.from({ length: arraySize }, () => uniqueVals[Math.floor(Math.random() * uniqueVals.length)]);
         break;
       case 'skewed':
-        // Modified Skewed Distribution for SLPR Visualization
-        // We need a wide range of values to trigger partitioning at different "digits"
-        const smallVals = Math.floor(arraySize * 0.4);
-        const mediumVals = Math.floor(arraySize * 0.4);
-        const largeVals = arraySize - smallVals - mediumVals;
-        
+        const smallVals = Math.floor(arraySize * 0.7);
+        const largeVals = arraySize - smallVals;
         newArray = [
-          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * (arraySize - 1)) + 1), // < n
-          ...Array.from({ length: mediumVals }, () => Math.floor(Math.random() * (Math.pow(arraySize, 2) - arraySize)) + arraySize), // < n^2
-          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * (slprMax - Math.pow(arraySize, 2))) + Math.pow(arraySize, 2)) // < n^3
+          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * (arraySize - 1)) + 1), 
+          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * (slprMax - Math.pow(arraySize, 2))) + Math.pow(arraySize, 2))
         ];
         
-        // Shuffle
         for(let i = newArray.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
@@ -837,7 +827,7 @@ for exp = 1 to maxVal step *base
     if (n <= 1) return;
 
     const maxVal = Math.max(...arr);
-    const base = n;
+    const base = 10; 
     
     const R = Math.floor(Math.log(maxVal) / Math.log(base)) + 1;
 
@@ -959,7 +949,7 @@ for exp = 1 to maxVal step *base
           <button
             onClick={() => {
               setActiveTab('slpr');
-              setInputType('skewed'); // Auto-select proper data
+              setInputType('skewed'); 
               setCurrentAlgo('slpr');
             }}
             className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -1171,9 +1161,10 @@ for exp = 1 to maxVal step *base
                 <div className="bg-[#0d1117] p-6 rounded border border-[#30363d]">
                     <h3 className="text-blue-500 font-bold text-xl mb-3">Performance Metrics</h3>
                     <ul className="space-y-2 text-gray-400">
-                        <li>• <span className="text-white">Time Complexity:</span> O(d·p·n)</li>
+                        <li>• <span className="text-white">Time Complexity:</span> O(c·n) [c = log_n(k)]</li>
                         <li>• <span className="text-white">Zipfian Speedup:</span> ~35% over Standard BNRS</li>
                         <li>• <span className="text-white">Stability:</span> Preserved</li>
+                        <li>• <span className="text-white">Best Case:</span> O(n) (Highly Skewed)</li>
                     </ul>
                 </div>
               </div>
