@@ -14,10 +14,14 @@ const SortingVisualizer = () => {
   const [inputType, setInputType] = useState('random');
   const [paused, setPaused] = useState(false);
   
+  // New state for visualizing SLPR specifics
+  const [algoInfo, setAlgoInfo] = useState({ base: 0, div: 0, phase: '' });
+  
   const pauseRef = useRef(false);
   const stopRef = useRef(false);
 
   const algorithms = {
+    // Comparison-Based Sorts
     bubble: { 
       name: 'Bubble Sort', 
       category: 'Comparison-Based',
@@ -270,6 +274,9 @@ for exp = 1 to maxVal step *base
     let newArray = [];
     const max = 500;
     
+    // We scale max value for SLPR to ensure recursion depth > 2
+    const slprMax = Math.pow(arraySize, 3); // Ensures roughly 3 passes
+
     switch(type) {
       case 'random':
         newArray = Array.from({ length: arraySize }, () => Math.floor(Math.random() * max) + 1);
@@ -290,12 +297,19 @@ for exp = 1 to maxVal step *base
         newArray = Array.from({ length: arraySize }, () => uniqueVals[Math.floor(Math.random() * uniqueVals.length)]);
         break;
       case 'skewed':
-        const smallVals = Math.floor(arraySize * 0.7);
-        const largeVals = arraySize - smallVals;
+        // Modified Skewed Distribution for SLPR Visualization
+        // We need a wide range of values to trigger partitioning at different "digits"
+        const smallVals = Math.floor(arraySize * 0.4);
+        const mediumVals = Math.floor(arraySize * 0.4);
+        const largeVals = arraySize - smallVals - mediumVals;
+        
         newArray = [
-          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * 50) + 1),
-          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * 450) + 50)
+          ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * (arraySize - 1)) + 1), // < n
+          ...Array.from({ length: mediumVals }, () => Math.floor(Math.random() * (Math.pow(arraySize, 2) - arraySize)) + arraySize), // < n^2
+          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * (slprMax - Math.pow(arraySize, 2))) + Math.pow(arraySize, 2)) // < n^3
         ];
+        
+        // Shuffle
         for(let i = newArray.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
@@ -309,6 +323,7 @@ for exp = 1 to maxVal step *base
     setComparing([]);
     setSorted([]);
     setSwapping([]);
+    setAlgoInfo({ base: 0, div: 0, phase: '' });
   };
 
   useEffect(() => {
@@ -822,18 +837,11 @@ for exp = 1 to maxVal step *base
     if (n <= 1) return;
 
     const maxVal = Math.max(...arr);
-    if (maxVal < 0) return;
-
-    const base = 10; 
+    const base = n;
     
     const R = Math.floor(Math.log(maxVal) / Math.log(base)) + 1;
 
-    if (R <= 1) {
-      await countingSortByDigitSLPR(arr, 0, n, 1, base);
-      setSorted(Array.from({ length: n }, (_, i) => i));
-      return;
-    }
-
+    setAlgoInfo({ base, div: 1, phase: 'Initial Pass (Units)' });
     await countingSortByDigitSLPR(arr, 0, n, 1, base);
     
     let firstActive = 0;
@@ -842,6 +850,7 @@ for exp = 1 to maxVal step *base
       if (stopRef.current) return;
       
       const div = Math.pow(base, r - 1);
+      setAlgoInfo({ base, div, phase: `Partitioning < ${div}` });
       
       const partitionPoint = await stablePartition(arr, firstActive, n, div);
       
@@ -849,6 +858,7 @@ for exp = 1 to maxVal step *base
       for(let k=0; k < partitionPoint; k++) newSorted.push(k);
       setSorted(newSorted);
 
+      setAlgoInfo({ base, div, phase: `Sorting Active by n^${r-1}` });
       await countingSortByDigitSLPR(arr, partitionPoint, n, div, base);
       
       firstActive = partitionPoint;
@@ -856,10 +866,12 @@ for exp = 1 to maxVal step *base
     }
 
     const div = Math.pow(base, R - 1);
+    setAlgoInfo({ base, div, phase: 'Final Pass' });
     await countingSortByDigitSLPR(arr, firstActive, n, div, base);
     
     setSorted(Array.from({ length: n }, (_, i) => i));
     setComparing([]);
+    setAlgoInfo({ base: 0, div: 0, phase: 'Complete' });
   };
 
   const startSorting = async () => {
@@ -870,6 +882,7 @@ for exp = 1 to maxVal step *base
     setComparing([]);
     setSorted([]);
     setSwapping([]);
+    setAlgoInfo({ base: 0, div: 0, phase: '' });
     
     const arrCopy = [...array];
     const sortFunctions = {
@@ -944,7 +957,11 @@ for exp = 1 to maxVal step *base
             Visualizer
           </button>
           <button
-            onClick={() => setActiveTab('slpr')}
+            onClick={() => {
+              setActiveTab('slpr');
+              setInputType('skewed'); // Auto-select proper data
+              setCurrentAlgo('slpr');
+            }}
             className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
               activeTab === 'slpr' 
                 ? 'bg-orange-600 text-white' 
@@ -1085,7 +1102,18 @@ for exp = 1 to maxVal step *base
                         </div>
                     </div>
                     <p className="text-gray-400 text-sm mb-3">{algorithms[currentAlgo].description}</p>
-                    <div className="flex gap-2 text-xs">
+                    
+                    {currentAlgo === 'slpr' && sorting && (
+                      <div className="mt-2 p-2 bg-[#0d1117] rounded border border-orange-900/50 text-xs font-mono">
+                        <div className="flex justify-between text-orange-400">
+                          <span>Base: {algoInfo.base}</span>
+                          <span>Partition: {algoInfo.div}</span>
+                        </div>
+                        <div className="text-gray-400 mt-1">{algoInfo.phase}</div>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 text-xs mt-3">
                         <span className="px-2 py-1 bg-[#21262d] rounded border border-[#30363d] text-gray-300">
                             {algorithms[currentAlgo].stable ? 'Stable' : 'Unstable'}
                         </span>
@@ -1114,7 +1142,7 @@ for exp = 1 to maxVal step *base
                         key={idx}
                         className={`${getBarColor(idx)} rounded-t-sm`}
                         style={{
-                          height: `${barHeight}px`,
+                          height: `${Math.max(barHeight, 2)}px`,
                           width: `${Math.max(2, 800 / array.length)}px`,
                         }}
                         title={`Value: ${value}`}
