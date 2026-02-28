@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, Settings, BookOpen, Zap, Info } from 'lucide-react';
+import { Play, Pause, RotateCcw, BookOpen, Zap } from 'lucide-react';
 
 const SortingVisualizer = () => {
   const [array, setArray] = useState([]);
@@ -192,7 +192,7 @@ for x in input:
       bestFor: 'Uniformly distributed data',
       pseudo: `buckets = n empty lists
 for x in input:
-  idx = floor(x * n / maxVal)
+  idx = floor(x * n / k)
   buckets[idx].append(x)
 for b in buckets:
   sort(b)
@@ -207,9 +207,9 @@ return concatenate(buckets)`
       method: 'Distribution',
       description: 'Sorts from least significant digit to most significant digit using stable sort.',
       bestFor: 'd is small relative to n',
-      pseudo: `maxVal = max(A)
+      pseudo: `k = max(A)
 exp = 1
-while maxVal / exp > 0
+while k / exp > 0
   countingSortByDigit(A, exp)
   exp *= 10`
     },
@@ -239,14 +239,14 @@ while maxVal / exp > 0
       description: 'Radix sort with configurable base n. c = log_n(k).',
       bestFor: 'Large k values, tunable performance',
       pseudo: `base = n
-for exp = 1 to maxVal step *base
+for exp = 1 to k step *base
   count = zeroArray(base)
   for x in A: count[digit(x, exp)]++
   accumulate(count)
   buildOutput(A, count, exp)`
     },
-    slpr: { 
-      name: 'SLPR (Novel Research)', 
+    spLsd: { 
+      name: 'SP-LSD (Research)', 
       category: 'Non-Comparison Based',
       timeComplexity: { best: 'O(n)', avg: 'O(c·n)', worst: 'O(c·n)' },
       spaceComplexity: 'O(n)',
@@ -254,24 +254,22 @@ for exp = 1 to maxVal step *base
       method: 'Adaptive Partitioning',
       description: 'Optimized BNRS. Uses partitioning to skip sorted elements. Speedup is subject to skewed datasets. c = log_n(k).',
       bestFor: 'Skewed data (Effective O(n))',
-      pseudo: `Algorithm SLPR-Sort(A):
-  R <- floor(log_n(max(A))) + 1
+      pseudo: `Algorithm SP-LSD(A):
+  R <- floor(log_n(k)) + 1
   Counting-Sort-by-Digit(A, 0, n, 1, n)
   first_active <- 0
-  for r <- 2 to R-1:
+  for r <- 2 to R:
     div <- n^(r-1)
     partition_point <- Stable-Partition(A, first_active, n, floor(x/div) == 0)
     Counting-Sort-by-Digit(A, partition_point, n, div, n)
-    first_active <- partition_point
-  div <- n^(R-1)
-  Counting-Sort-by-Digit(A, first_active, n, div, n)`
+    first_active <- partition_point`
     }
   };
 
   const generateArray = (type) => {
     let newArray = [];
     const max = 500;
-    const slprMax = Math.pow(arraySize, 3);
+    const spLsdMax = Math.pow(arraySize, 3);
 
     switch(type) {
       case 'random':
@@ -297,7 +295,7 @@ for exp = 1 to maxVal step *base
         const largeVals = arraySize - smallVals;
         newArray = [
           ...Array.from({ length: smallVals }, () => Math.floor(Math.random() * (arraySize - 1)) + 1), 
-          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * (slprMax - Math.pow(arraySize, 2))) + Math.pow(arraySize, 2))
+          ...Array.from({ length: largeVals }, () => Math.floor(Math.random() * (spLsdMax - Math.pow(arraySize, 2))) + Math.pow(arraySize, 2))
         ];
         
         for(let i = newArray.length - 1; i > 0; i--) {
@@ -725,7 +723,7 @@ for exp = 1 to maxVal step *base
   const baseNRadixSort = async (arr) => {
     if (arr.length === 0) return;
     const max = Math.max(...arr);
-    const base = 16;
+    const base = arr.length;
     for (let exp = 1; Math.floor(max / exp) > 0; exp *= base) {
       if (stopRef.current) return;
       const n = arr.length;
@@ -756,7 +754,7 @@ for exp = 1 to maxVal step *base
     setSorted(Array.from({ length: arr.length }, (_, i) => i));
   };
 
-  const countingSortByDigitSLPR = async (arr, start, end, div, base) => {
+  const countingSortByDigitSPLSD = async (arr, start, end, div, base) => {
     const n = end - start;
     if (n <= 1) return;
 
@@ -822,21 +820,21 @@ for exp = 1 to maxVal step *base
     return partitionPoint;
   };
 
-  const slprSort = async (arr) => {
+  const spLsdSort = async (arr) => {
     const n = arr.length;
     if (n <= 1) return;
 
-    const maxVal = Math.max(...arr);
+    const k = Math.max(...arr);
     const base = 10; 
     
-    const R = Math.floor(Math.log(maxVal) / Math.log(base)) + 1;
+    const R = Math.floor(Math.log(k) / Math.log(base)) + 1;
 
     setAlgoInfo({ base, div: 1, phase: 'Initial Pass (Units)' });
-    await countingSortByDigitSLPR(arr, 0, n, 1, base);
+    await countingSortByDigitSPLSD(arr, 0, n, 1, base);
     
     let firstActive = 0;
     
-    for (let r = 2; r < R; r++) {
+    for (let r = 2; r <= R; r++) {
       if (stopRef.current) return;
       
       const div = Math.pow(base, r - 1);
@@ -845,20 +843,16 @@ for exp = 1 to maxVal step *base
       const partitionPoint = await stablePartition(arr, firstActive, n, div);
       
       const newSorted = [];
-      for(let k=0; k < partitionPoint; k++) newSorted.push(k);
+      for(let j=0; j < partitionPoint; j++) newSorted.push(j);
       setSorted(newSorted);
 
       setAlgoInfo({ base, div, phase: `Sorting Active by n^${r-1}` });
-      await countingSortByDigitSLPR(arr, partitionPoint, n, div, base);
+      await countingSortByDigitSPLSD(arr, partitionPoint, n, div, base);
       
       firstActive = partitionPoint;
       if (firstActive === n) break;
     }
 
-    const div = Math.pow(base, R - 1);
-    setAlgoInfo({ base, div, phase: 'Final Pass' });
-    await countingSortByDigitSLPR(arr, firstActive, n, div, base);
-    
     setSorted(Array.from({ length: n }, (_, i) => i));
     setComparing([]);
     setAlgoInfo({ base: 0, div: 0, phase: 'Complete' });
@@ -889,7 +883,7 @@ for exp = 1 to maxVal step *base
       lsdRadix: lsdRadixSort,
       msdRadix: msdRadixSort,
       baseNRadix: baseNRadixSort,
-      slpr: slprSort
+      spLsd: spLsdSort
     };
     
     try {
@@ -932,7 +926,7 @@ for exp = 1 to maxVal step *base
           <h1 className="text-4xl font-bold mb-1 text-white">
             Sorting Algorithm Visualizer
           </h1>
-          <p className="text-gray-400 text-sm">Featuring SLPR Research</p>
+          <p className="text-gray-400 text-sm">Featuring SP-LSD Research</p>
         </div>
 
         <div className="flex gap-2 mb-6">
@@ -948,17 +942,17 @@ for exp = 1 to maxVal step *base
           </button>
           <button
             onClick={() => {
-              setActiveTab('slpr');
+              setActiveTab('spLsd');
               setInputType('skewed'); 
-              setCurrentAlgo('slpr');
+              setCurrentAlgo('spLsd');
             }}
             className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
-              activeTab === 'slpr' 
+              activeTab === 'spLsd' 
                 ? 'bg-orange-600 text-white' 
                 : 'bg-[#1e2329] text-gray-400 hover:bg-[#262c34]'
             }`}
           >
-            SLPR Research
+            SP-LSD Research Showcase
           </button>
           <button
             onClick={() => setActiveTab('algorithms')}
@@ -1003,7 +997,7 @@ for exp = 1 to maxVal step *base
                         <option value="lsdRadix">LSD Radix Sort</option>
                         <option value="msdRadix">MSD Radix Sort</option>
                         <option value="baseNRadix">Base-n Radix</option>
-                        <option value="slpr">SLPR (Research)</option>
+                        <option value="spLsd">SP-LSD (Research)</option>
                       </optgroup>
                     </select>
                     <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
@@ -1025,7 +1019,7 @@ for exp = 1 to maxVal step *base
                       <option value="nearly-sorted">Nearly Sorted</option>
                       <option value="reversed">Reversed</option>
                       <option value="few-unique">Few Unique</option>
-                      <option value="skewed">Skewed (SLPR Showcase)</option>
+                      <option value="skewed">Skewed (SP-LSD Showcase)</option>
                     </select>
                     <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
                       <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
@@ -1093,7 +1087,7 @@ for exp = 1 to maxVal step *base
                     </div>
                     <p className="text-gray-400 text-sm mb-3">{algorithms[currentAlgo].description}</p>
                     
-                    {currentAlgo === 'slpr' && sorting && (
+                    {currentAlgo === 'spLsd' && sorting && (
                       <div className="mt-2 p-2 bg-[#0d1117] rounded border border-orange-900/50 text-xs font-mono">
                         <div className="flex justify-between text-orange-400">
                           <span>Base: {algoInfo.base}</span>
@@ -1145,30 +1139,262 @@ for exp = 1 to maxVal step *base
           </div>
         )}
 
-        {activeTab === 'slpr' && (
-          <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d]">
-            <div className="max-w-4xl mx-auto">
-              <h2 className="text-3xl font-bold mb-6 text-white text-center">SLPR: Stable Logical Partition Radix Sort</h2>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="bg-[#0d1117] p-6 rounded border border-[#30363d]">
-                    <h3 className="text-orange-500 font-bold text-xl mb-3">Research Abstract</h3>
-                    <p className="text-gray-400 leading-relaxed">
-                        SLPR improves upon Base-n Radix Sort by implementing an adaptive partitioning mechanism.
-                        It dynamically identifies and excludes already-sorted segments from subsequent passes,
-                        drastically reducing memory writes on skewed datasets.
+        {activeTab === 'spLsd' && (
+          <div className="bg-[#161b22] p-8 rounded-lg border border-[#30363d] space-y-8">
+            <div className="text-center mb-10">
+              <h2 className="text-3xl font-bold mb-3 text-white">
+                A Predictive Framework for Base-n Radix Sort Optimization
+              </h2>
+              <p className="text-gray-400 mb-4 text-lg">Atharv Pandey, Lakshmanan Kuppusamy</p>
+              <a href="https://arxiv.org/abs/2509.19021" target="_blank" rel="noopener noreferrer" 
+                 className="inline-flex items-center gap-2 px-6 py-2 bg-[#21262d] border border-[#30363d] rounded-full text-orange-400 font-semibold hover:bg-[#30363d] transition-colors">
+                Read on arXiv 
+              </a>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-8">
+              <div className="flex flex-col gap-8">
+                <div className="bg-[#0d1117] p-6 rounded-xl border border-[#30363d]">
+                    <h3 className="text-orange-500 font-bold text-xl mb-4 flex items-center gap-2">
+                      <BookOpen size={20} /> Research Abstract
+                    </h3>
+                    <p className="text-gray-300 leading-relaxed text-sm text-justify">
+                        Sorting is a foundational primitive of computer science and optimizations in sorting subroutines can cascade into significant performance gains for high-throughput systems. In this paper, we analyze the inefficiencies of a non-comparison sorting algorithm, namely, Base-n Radix Sort (BNRS), specifically the ‘zero padding’ problem in skewed datasets. We develop an execution model, called, Stable Partitioning - Least Significant Digit Radix Sort (shortly, SP-LSD), an iterative least significant digit based pruning model designed to address this inefficiency. Based on this development, we derive the Radix Crossover Framework (RCF), an analytic three-point decision framework. The framework is established on the precondition of non-negative integers, which enables the derivation of three critical boundaries. First, the Asymptotic Crossover (k &lt; n<sup>log<sub>2</sub> n</sup>) defines when BNRS and SP-LSD can theoretically outperform the comparison sorting algorithms where k is the maximum value and n is the input size. Second, the Round-feasibility Crossover (k &gt; n²) defines when overhead cost of implemented model SP-LSD is amortized. Third, we derive Pruning Crossover parameterized by the ratio of random-access sorting cost to sequential partitioning cost. This model demonstrates that SP-LSD yields a net gain on skewed and uniform distributions over standard BNRS. The experimental results are consistent with the crossover boundaries, providing a deterministic roadmap for adaptive algorithm selection.
                     </p>
                 </div>
-                <div className="bg-[#0d1117] p-6 rounded border border-[#30363d]">
-                    <h3 className="text-blue-500 font-bold text-xl mb-3">Performance Metrics</h3>
-                    <ul className="space-y-2 text-gray-400">
-                        <li>• <span className="text-white">Time Complexity:</span> O(c·n) [c = log_n(k)]</li>
-                        <li>• <span className="text-white">Zipfian Speedup:</span> ~35% over Standard BNRS</li>
-                        <li>• <span className="text-white">Stability:</span> Preserved</li>
-                        <li>• <span className="text-white">Best Case:</span> O(n) (Highly Skewed)</li>
+
+                <div className="bg-[#0d1117] p-6 rounded-xl border border-[#30363d]">
+                    <h3 className="text-blue-500 font-bold text-xl mb-4 flex items-center gap-2">
+                      <Zap size={20} /> Benchmark Results (Execution Time)
+                    </h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs whitespace-nowrap mb-4">
+                        <thead className="bg-[#1e2329] text-gray-300">
+                          <tr>
+                            <th className="p-3 rounded-tl-lg">Input (N)</th>
+                            <th className="p-3">Introsort</th>
+                            <th className="p-3">AFS</th>
+                            <th className="p-3">BNRS</th>
+                            <th className="p-3 text-orange-400 rounded-tr-lg">SP-LSD</th>
+                          </tr>
+                        </thead>
+                        <tbody className="text-gray-400 font-mono">
+                          <tr className="border-b border-[#30363d]">
+                            <td className="p-3 font-semibold text-white">1k</td>
+                            <td className="p-3">40,657 ns</td>
+                            <td className="p-3">137,911 ns</td>
+                            <td className="p-3">200,452 ns</td>
+                            <td className="p-3 text-orange-400 font-semibold">122,265 ns</td>
+                          </tr>
+                          <tr className="border-b border-[#30363d]">
+                            <td className="p-3 font-semibold text-white">10k</td>
+                            <td className="p-3">1,133,385 ns</td>
+                            <td className="p-3">1,260,366 ns</td>
+                            <td className="p-3">1,313,428 ns</td>
+                            <td className="p-3 text-orange-400 font-semibold">887,678 ns</td>
+                          </tr>
+                          <tr className="border-b border-[#30363d]">
+                            <td className="p-3 font-semibold text-white">100k</td>
+                            <td className="p-3">14,636,518 ns</td>
+                            <td className="p-3">13,725,100 ns</td>
+                            <td className="p-3">13,829,398 ns</td>
+                            <td className="p-3 text-orange-400 font-semibold">10,452,841 ns</td>
+                          </tr>
+                          <tr className="bg-[#1e2329]/50">
+                            <td className="p-3 font-bold text-white rounded-bl-lg">1M</td>
+                            <td className="p-3">173,054,556 ns</td>
+                            <td className="p-3">137,778,640 ns</td>
+                            <td className="p-3">154,112,030 ns</td>
+                            <td className="p-3 text-orange-400 font-bold rounded-br-lg">105,962,703 ns</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <ul className="space-y-2 text-sm text-gray-300">
+                        <li><strong className="text-white">vs. Introsort:</strong> <span className="text-green-400">1.63x faster</span> (Validates radix efficiency)</li>
+                        <li><strong className="text-white">vs. BNRS:</strong> <span className="text-green-400">1.45x faster</span> (Proves partitioning overhead is amortized)</li>
+                        <li><strong className="text-white">vs. AFS:</strong> <span className="text-green-400">1.30x faster</span> (Confirms iterative linear scanning superiority)</li>
                     </ul>
                 </div>
               </div>
+
+              <div className="flex flex-col gap-8">
+                <div className="bg-[#0d1117] p-6 rounded-xl border border-[#30363d] h-full">
+                    <h3 className="text-green-500 font-bold text-xl mb-4">Radix Crossover Framework (RCF)</h3>
+                    <p className="text-gray-400 text-sm mb-6">
+                      A parameterized threshold model for optimal algorithm selection.
+                    </p>
+
+                    <div className="space-y-6">
+                      <div>
+                        <h4 className="text-white font-semibold mb-2 border-b border-[#30363d] pb-1">1. Asymptotic Crossover</h4>
+                        <p className="text-xs text-gray-400 mb-3">Defines when BNRS and SP-LSD theoretically outperform comparison sorting (k &lt; n<sup>log<sub>2</sub> n</sup>).</p>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead className="bg-[#1e2329] text-gray-300">
+                              <tr>
+                                <th className="p-2">Datatype</th>
+                                <th className="p-2">Bits</th>
+                                <th className="p-2">Max (k<sub>max</sub>)</th>
+                                <th className="p-2 text-green-400">Crossover (n &gt;)</th>
+                              </tr>
+                            </thead>
+                            <tbody className="text-gray-400 font-mono">
+                              <tr className="border-b border-[#30363d]">
+                                <td className="p-2">Int</td>
+                                <td className="p-2">32</td>
+                                <td className="p-2">2<sup>31</sup> - 1</td>
+                                <td className="p-2 text-green-400">47</td>
+                              </tr>
+                              <tr className="border-b border-[#30363d]">
+                                <td className="p-2">Long Long</td>
+                                <td className="p-2">64</td>
+                                <td className="p-2">2<sup>63</sup> - 1</td>
+                                <td className="p-2 text-green-400">245</td>
+                              </tr>
+                              <tr>
+                                <td className="p-2">BigInt / UUID</td>
+                                <td className="p-2">128</td>
+                                <td className="p-2">2<sup>127</sup> - 1</td>
+                                <td className="p-2 text-green-400">2,466</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-white font-semibold mb-2 border-b border-[#30363d] pb-1">2. Round-feasibility Crossover</h4>
+                        <p className="text-xs text-gray-400 mb-3">Defines when overhead cost of implemented model SP-LSD is amortized (k &gt; n²).</p>
+                      </div>
+
+                      <div>
+                        <h4 className="text-white font-semibold mb-2 border-b border-[#30363d] pb-1">3. Pruning Crossover</h4>
+                        <p className="text-xs text-gray-400 mb-4">Parameterized by the ratio of random-access sorting cost to sequential partitioning cost (c = &alpha;/&beta;).</p>
+                        
+                        <div className="mb-6 pl-4 border-l-2 border-[#30363d]">
+                          <h5 className="text-white font-medium text-sm mb-2">i. Skewed Model</h5>
+                          <div className="flex items-center gap-3 font-mono text-xs bg-[#161b22] p-3 rounded mb-3 text-orange-300 overflow-x-auto">
+                            <span>p &gt;</span>
+                            <div className="flex flex-col items-center">
+                              <span className="border-b border-orange-300/50 px-2 pb-1">R - 2</span>
+                              <span className="px-2 pt-1">c(R - 1) + (R - 3)</span>
+                            </div>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-center text-xs border-collapse">
+                              <thead className="bg-[#1e2329] text-gray-300">
+                                <tr>
+                                  <th className="p-2 text-left">Rounds (R)</th>
+                                  <th className="p-2">c = 1</th>
+                                  <th className="p-2">c = 2</th>
+                                  <th className="p-2">c = 3</th>
+                                  <th className="p-2">c = 4</th>
+                                  <th className="p-2">c = 5</th>
+                                </tr>
+                              </thead>
+                              <tbody className="text-gray-400 font-mono">
+                                <tr className="border-b border-[#30363d]">
+                                  <td className="p-2 text-left">3</td>
+                                  <td className="p-2">0.500</td>
+                                  <td className="p-2">0.250</td>
+                                  <td className="p-2">0.167</td>
+                                  <td className="p-2">0.125</td>
+                                  <td className="p-2">0.100</td>
+                                </tr>
+                                <tr className="border-b border-[#30363d]">
+                                  <td className="p-2 text-left">8</td>
+                                  <td className="p-2">0.500</td>
+                                  <td className="p-2">0.316</td>
+                                  <td className="p-2">0.231</td>
+                                  <td className="p-2">0.182</td>
+                                  <td className="p-2">0.150</td>
+                                </tr>
+                                <tr>
+                                  <td className="p-2 text-left">32</td>
+                                  <td className="p-2">0.500</td>
+                                  <td className="p-2">0.330</td>
+                                  <td className="p-2">0.246</td>
+                                  <td className="p-2">0.197</td>
+                                  <td className="p-2">0.163</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        <div className="pl-4 border-l-2 border-[#30363d]">
+                          <h5 className="text-white font-medium text-sm mb-2">ii. Uniform Log Group</h5>
+                          <div className="flex flex-wrap gap-4 mb-3">
+                            <div className="flex items-center gap-3 font-mono text-xs bg-[#161b22] p-3 rounded text-blue-300">
+                              <span>c &ge; 1 - </span>
+                              <div className="flex flex-col items-center">
+                                <span className="border-b border-blue-300/50 px-2 pb-1">2</span>
+                                <span className="px-2 pt-1">R(R - 1)</span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 font-mono text-xs bg-[#161b22] p-3 rounded text-pink-300">
+                              <span>R<sub>max</sub>(c) = 1 + &radic;(1 + 8((1-c)/2))</span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-[10px] border-collapse">
+                                <thead className="bg-[#1e2329] text-gray-300">
+                                  <tr>
+                                    <th className="p-2">Rounds</th>
+                                    <th className="p-2">Min. Cost (c)</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="text-gray-400 font-mono">
+                                  <tr className="border-b border-[#30363d]"><td className="p-2">3</td><td className="p-2">0.667</td></tr>
+                                  <tr className="border-b border-[#30363d]"><td className="p-2">8</td><td className="p-2">0.964</td></tr>
+                                  <tr><td className="p-2">32</td><td className="p-2">0.998</td></tr>
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-[10px] border-collapse">
+                                <thead className="bg-[#1e2329] text-gray-300">
+                                  <tr>
+                                    <th className="p-2">Cost (c)</th>
+                                    <th className="p-2">Max (R &lt;)</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="text-gray-400 font-mono">
+                                  <tr className="border-b border-[#30363d]"><td className="p-2">0.95</td><td className="p-2">6.85</td></tr>
+                                  <tr className="border-b border-[#30363d]"><td className="p-2">0.80</td><td className="p-2">3.70</td></tr>
+                                  <tr><td className="p-2">0.67</td><td className="p-2">3.01</td></tr>
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                </div>
+              </div>
             </div>
+
+            <div className="mt-12">
+              <h3 className="text-white font-bold text-2xl mb-6 text-center">Performance Visualizations</h3>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d]">
+                  <img src="/line-graph.png" alt="Input Size vs Execution Time Line Graph" className="w-full h-auto rounded" />
+                </div>
+                <div className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d]">
+                  <img src="/repetitions-graph.png" alt="Input Size vs Repetitions Graph" className="w-full h-auto rounded" />
+                </div>
+                <div className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d]">
+                  <img src="/bar-chart.png" alt="Execution Time Sorted by Performance Bar Chart" className="w-full h-auto rounded" />
+                </div>
+                <div className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d]">
+                  <img src="/speedup-graph.png" alt="Speedup Relative to SP-LSD Graph" className="w-full h-auto rounded" />
+                </div>    
+              </div>
+            </div>
+
           </div>
         )}
 
